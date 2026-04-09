@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Clock PRO MAX</title>
+
+<style>
+:root{
+  --bg:#0f0f0f;
+  --card:#1c1c1c;
+  --text:#fff;
+  --accent:#4cafef;
+}
+
+body.light{
+  --bg:#f2f2f2;
+  --card:#ffffff;
+  --text:#111;
+  --accent:#0077ff;
+}
+
+body{
+  margin:0;
+  font-family:Arial;
+  background:var(--bg);
+  color:var(--text);
+  text-align:center;
+  transition:.3s;
+}
+
+.container{
+  max-width:450px;
+  margin:auto;
+  padding:20px;
+}
+
+.card{
+  background:var(--card);
+  padding:15px;
+  margin:15px 0;
+  border-radius:12px;
+}
+
+.time{
+  font-size:36px;
+  margin:10px 0;
+}
+
+button{
+  margin:5px;
+  padding:10px 12px;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+input{
+  padding:8px;
+  border-radius:8px;
+  border:none;
+  width:90%;
+}
+
+.start{background:green;color:white;}
+.stop{background:red;color:white;}
+.set{background:var(--accent);color:white;}
+.snooze{background:orange;}
+.mode{background:gray;color:white;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>⏰ Smart Clock PRO MAX</h1>
+
+<button class="mode" onclick="toggleMode()">🌙/☀️ Mode</button>
+
+<!-- CEAS -->
+<div class="card">
+  <h2>Ceas</h2>
+  <div id="clock" class="time">--:--:--</div>
+</div>
+
+<!-- CRONOMETRU -->
+<div class="card">
+  <h2>⏱️ Cronometru</h2>
+  <div id="sw" class="time">0.0</div>
+  <button class="start" onclick="startSW()">Start</button>
+  <button class="stop" onclick="stopSW()">Stop</button>
+  <button class="stop" onclick="resetSW()">Reset</button>
+</div>
+
+<!-- ALARMĂ -->
+<div class="card">
+  <h2>🔔 Alarme</h2>
+  <input type="time" id="alarmInput">
+  <button class="set" onclick="addAlarm()">Adaugă</button>
+
+  <div id="list"></div>
+
+  <p id="status"></p>
+
+  <button class="stop" onclick="stopAlarm()">Stop</button>
+  <button class="snooze" onclick="snooze()">Snooze 5 min</button>
+</div>
+
+</div>
+
+<audio id="sound" loop>
+  <source src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg">
+</audio>
+
+<script>
+
+/* ========== MODE ========== */
+function toggleMode(){
+  document.body.classList.toggle("light");
+  localStorage.setItem("mode",
+    document.body.classList.contains("light") ? "light":"dark"
+  );
+}
+
+if(localStorage.getItem("mode")==="light"){
+  document.body.classList.add("light");
+}
+
+/* ========== CEAS ========== */
+setInterval(()=>{
+  const d=new Date();
+  document.getElementById("clock").innerText=d.toLocaleTimeString();
+  check();
+},1000);
+
+/* ========== CRONOMETRU ========== */
+let t=0,run=false,intv;
+
+function startSW(){
+  if(run)return;
+  run=true;
+  intv=setInterval(()=>{
+    t+=0.1;
+    document.getElementById("sw").innerText=t.toFixed(1);
+  },100);
+}
+
+function stopSW(){
+  run=false;
+  clearInterval(intv);
+}
+
+function resetSW(){
+  stopSW();
+  t=0;
+  document.getElementById("sw").innerText="0.0";
+}
+
+/* ========== ALARME ========== */
+let alarms=JSON.parse(localStorage.getItem("alarms")||"[]");
+let ringing=false;
+
+function addAlarm(){
+  const v=document.getElementById("alarmInput").value;
+  if(!v)return;
+  alarms.push(v);
+  localStorage.setItem("alarms",JSON.stringify(alarms));
+  render();
+}
+
+function render(){
+  document.getElementById("list").innerHTML=
+  alarms.map((a,i)=>
+    `⏰ ${a} <button onclick="del(${i})">❌</button><br>`
+  ).join("");
+}
+render();
+
+function del(i){
+  alarms.splice(i,1);
+  localStorage.setItem("alarms",JSON.stringify(alarms));
+  render();
+}
+
+/* ========== CHECK ALARM ========== */
+function check(){
+  if(ringing)return;
+
+  const now=new Date();
+  const h=String(now.getHours()).padStart(2,"0");
+  const m=String(now.getMinutes()).padStart(2,"0");
+
+  const cur=`${h}:${m}`;
+
+  if(alarms.includes(cur)){
+    startAlarm();
+  }
+}
+
+/* ========== ALARM CONTROL ========== */
+function startAlarm(){
+  ringing=true;
+  document.getElementById("sound").play();
+  document.getElementById("status").innerText="🔔 ALARMĂ!";
+}
+
+function stopAlarm(){
+  ringing=false;
+  document.getElementById("sound").pause();
+  document.getElementById("sound").currentTime=0;
+  document.getElementById("status").innerText="";
+}
+
+function snooze(){
+  stopAlarm();
+
+  const d=new Date();
+  d.setMinutes(d.getMinutes()+5);
+
+  const h=String(d.getHours()).padStart(2,"0");
+  const m=String(d.getMinutes()).padStart(2,"0");
+
+  alarms.push(`${h}:${m}`);
+  localStorage.setItem("alarms",JSON.stringify(alarms));
+  render();
+}
+
+</script>
+
+</body>
+</html>
